@@ -607,6 +607,7 @@ status_t CameraProviderManager::turnOnTorchWithStrengthLevel(const std::string &
         // Turn on the torch if level > 0.
         deviceInfo->setTorchMode(torchStrength > 0);
         setTorchStrengthLevelExt(torchStrength);
+        deviceInfo->mTorchStrengthLevel = torchStrength;
         return OK;
     } else {
         return deviceInfo->turnOnTorchWithStrengthLevel(torchStrength);
