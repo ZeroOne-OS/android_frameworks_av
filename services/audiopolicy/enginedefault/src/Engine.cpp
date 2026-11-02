@@ -26,6 +26,7 @@
 
 #include "Engine.h"
 #include <android-base/macros.h>
+#include <android-base/properties.h>
 #include <AudioPolicyManagerObserver.h>
 #include <PolicyAudioPort.h>
 #include <IOProfile.h>
@@ -328,6 +329,20 @@ DeviceVector Engine::getDevicesForStrategyInt(legacy_strategy strategy,
             // favor dock over speaker when available
             devices = availableOutputDevices.getFirstDevicesFromTypes({
                     AUDIO_DEVICE_OUT_DGTL_DOCK_HEADSET, AUDIO_DEVICE_OUT_SPEAKER});
+        }
+
+        // Some vendor audio HALs (MediaTek A2DP hardware offload) move every
+        // active A2DP stream onto the speaker when the primary output is routed
+        // to speaker + A2DP, and keep them there after the alarm or ringtone
+        // ends. Optionally keep sonification on the A2DP headset alone while
+        // media is playing to it, so that route is never created.
+        if (strategy == STRATEGY_SONIFICATION && !devices.isEmpty()
+                && android::base::GetBoolProperty(
+                        "persist.audio.sonification.a2dp_only_with_media", false)
+                && outputs.isActiveLocally(toVolumeSource(AUDIO_STREAM_MUSIC))
+                && outputs.isAnyDeviceTypeActive(getAudioDeviceOutAllA2dpSet())) {
+            ALOGV("%s: media active on A2DP, no speaker for sonification", __func__);
+            devices.clear();
         }
 
         // if SCO headset is connected and we are told to use it, play ringtone over
