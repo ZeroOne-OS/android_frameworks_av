@@ -604,8 +604,19 @@ status_t CameraProviderManager::turnOnTorchWithStrengthLevel(const std::string &
     // Use the extension only for the camera that has flash unit
     // Otherwise fallback to the default impl.
     if (deviceInfo->hasFlashUnit() && supportsTorchStrengthControlExt()) {
-        // Turn on the torch if level > 0.
-        deviceInfo->setTorchMode(torchStrength > 0);
+        // Return BAD_VALUE if the strength is not in the supported
+        // range.
+        if (torchStrength <= 0 || torchStrength > getTorchMaxStrengthLevelExt()) {
+            ALOGE("%s: Invalid torch strength level %d", __FUNCTION__, torchStrength);
+            return BAD_VALUE;
+        }
+
+        status_t res = deviceInfo->setTorchMode(torchStrength > 0);
+        if (res != OK) {
+            ALOGE("%s: Failed to turn on torch for camera %s: %d",
+                    __FUNCTION__, id.c_str(), res);
+            return res;
+        }
         setTorchStrengthLevelExt(torchStrength, true);
         deviceInfo->mTorchStrengthLevel = torchStrength;
         return OK;
@@ -706,7 +717,8 @@ status_t CameraProviderManager::setTorchMode(const std::string &id, bool enabled
     saveRef(DeviceMode::TORCH, deviceInfo->mId, halCameraProvider);
 
     res = deviceInfo->setTorchMode(enabled);
-    if (deviceInfo->hasFlashUnit() && supportsTorchStrengthControlExt()) {
+    if (deviceInfo->hasFlashUnit() && supportsTorchStrengthControlExt() &&
+            (res == OK || !enabled)) {
         // Need to reset torch strength back to default when torch is turned off
         int32_t defaultLevel = getTorchDefaultStrengthLevelExt();
         setTorchStrengthLevelExt(defaultLevel, enabled);
@@ -1164,15 +1176,6 @@ SystemCameraKind CameraProviderManager::ProviderInfo::DeviceInfo3::getSystemCame
     if (entryCap.count == 1 &&
             entryCap.data.u8[0] == ANDROID_REQUEST_AVAILABLE_CAPABILITIES_SECURE_IMAGE_DATA) {
         return SystemCameraKind::HIDDEN_SECURE_CAMERA;
-    }
-
-    // Go through the capabilities and check if it has
-    // ANDROID_REQUEST_AVAILABLE_CAPABILITIES_SYSTEM_CAMERA
-    for (size_t i = 0; i < entryCap.count; ++i) {
-        uint8_t capability = entryCap.data.u8[i];
-        if (capability == ANDROID_REQUEST_AVAILABLE_CAPABILITIES_SYSTEM_CAMERA) {
-            return SystemCameraKind::SYSTEM_ONLY_CAMERA;
-        }
     }
     return SystemCameraKind::PUBLIC;
 }
