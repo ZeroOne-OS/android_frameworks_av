@@ -235,6 +235,38 @@ bool roundBufferDimensionNearest(int32_t width, int32_t height,
         }
     }
 
+    // Xiaomi's MIVI receives RAW from its mock camera, which lists RAW sizes only in
+    // xiaomi.scaler.availableStreamConfigurations. Stock cameraserver accepts those sizes for
+    // the camera app, so a privileged client gets the same here.
+    if (isPriviledgedClient == true && bestWidth == -1 &&
+            (format == HAL_PIXEL_FORMAT_RAW10 || format == HAL_PIXEL_FORMAT_RAW12 ||
+            format == HAL_PIXEL_FORMAT_RAW16 || format == HAL_PIXEL_FORMAT_RAW_OPAQUE)) {
+        sp<android::VendorTagDescriptorCache> vtCache =
+                android::VendorTagDescriptorCache::getGlobalVendorTagCache();
+        sp<android::VendorTagDescriptor> vTags = nullptr;
+        if (vtCache.get() != nullptr) {
+            vtCache->getVendorTagDescriptor(info.getVendorId(), &vTags);
+        }
+        uint32_t xiaomiSizesTag;
+        if (vTags.get() != nullptr && CameraMetadata::getTagFromName(
+                "xiaomi.scaler.availableStreamConfigurations", vTags.get(),
+                &xiaomiSizesTag) == OK) {
+            camera_metadata_ro_entry xiaomiConfigs = info.find(xiaomiSizesTag);
+            for (size_t i = 0; xiaomiConfigs.type == TYPE_INT32 &&
+                    i + 3 < xiaomiConfigs.count; i += 4) {
+                if (xiaomiConfigs.data.i32[i] == format &&
+                        xiaomiConfigs.data.i32[i + 1] == width &&
+                        xiaomiConfigs.data.i32[i + 2] == height) {
+                    ALOGI("%s: format %d %dx%d found in xiaomi.scaler.availableStreamConfigurations",
+                            __FUNCTION__, format, width, height);
+                    bestWidth = width;
+                    bestHeight = height;
+                    break;
+                }
+            }
+        }
+    }
+
     // Avoid roundBufferDimensionsNearest for privileged client YUV streams to meet the AIDE2
     // requirement. AIDE2 is vendor enhanced feature which requires special resolutions and
     // those are not populated in static capabilities.
