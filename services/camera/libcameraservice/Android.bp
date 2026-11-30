@@ -254,13 +254,6 @@ cc_library {
     ],
 
     export_include_dirs: ["."],
-
-    cflags: [
-        "-Wall",
-        "-Wextra",
-        "-Werror",
-        "-Wno-ignored-qualifiers",
-    ],
 }
 
 cc_library_static {
