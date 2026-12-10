@@ -63,6 +63,10 @@ namespace android {
 
 namespace audio_flags = android::media::audiopolicy;
 
+// ZeroOne Hub switch: screen recording captures audio from every app (see getOutputForAttrInt()
+// and checkSecondaryOutputs()). Read on each call, so the switch takes effect without a reboot.
+static constexpr const char* kCaptureAllAudioProp = "persist.sys.zeroone.capture_all_audio";
+
 using android::media::audio::common::AudioConfigBase;
 using android::media::audio::common::AudioDevice;
 using android::media::audio::common::AudioDeviceAddress;
@@ -1420,7 +1424,10 @@ status_t AudioPolicyManager::getOutputForAttrInt(
     if (status != NO_ERROR) {
         return status;
     }
-    if (auto it = mAllowedCapturePolicies.find(uid); it != end(mAllowedCapturePolicies)) {
+    // persist.sys.zeroone.capture_all_audio (ZeroOne Hub, off by default) also ignores the
+    // capture policy an app sets at runtime (AudioManager.setAllowedCapturePolicy()).
+    if (auto it = mAllowedCapturePolicies.find(uid); it != end(mAllowedCapturePolicies) &&
+            !property_get_bool(kCaptureAllAudioProp, false /* default */)) {
         resultAttr->flags = static_cast<audio_flags_mask_t>(resultAttr->flags | it->second);
     }
     *stream = mEngine->getStreamTypeForAttributes(*resultAttr);
@@ -8151,6 +8158,11 @@ void AudioPolicyManager::checkOutputForAllStrategies()
 }
 
 void AudioPolicyManager::checkSecondaryOutputs() {
+    // With persist.sys.zeroone.capture_all_audio, MMAP clients are invalidated too: AAudio gets
+    // AAUDIO_ERROR_DISCONNECTED and reopens the stream, MMAP is refused while the capture mix is
+    // active, and the stream comes back on the shared (capturable) path. Without it, games that
+    // play through AAudio MMAP stay silent in screen recordings.
+    const bool invalidateMmapClients = property_get_bool(kCaptureAllAudioProp, false /* default */);
     PortHandleVector clientsToInvalidate;
     TrackSecondaryOutputsMap trackSecondaryOutputs;
     bool unneededUsePrimaryOutputFromPolicyMixes = false;
@@ -8173,10 +8185,11 @@ void AudioPolicyManager::checkSecondaryOutputs() {
                 }
             }
 
-            if (status != OK &&
-                (client->flags() & AUDIO_OUTPUT_FLAG_MMAP_NOIRQ) == AUDIO_OUTPUT_FLAG_NONE) {
+            if (status != OK && (invalidateMmapClients ||
+                (client->flags() & AUDIO_OUTPUT_FLAG_MMAP_NOIRQ) == AUDIO_OUTPUT_FLAG_NONE)) {
                 // When it failed to query secondary output, only invalidate the client that is not
                 // MMAP. The reason is that MMAP stream will not support secondary output.
+                // (MMAP clients too with capture_all_audio: see invalidateMmapClients.)
                 clientsToInvalidate.push_back(client->portId());
                 continue;
             }

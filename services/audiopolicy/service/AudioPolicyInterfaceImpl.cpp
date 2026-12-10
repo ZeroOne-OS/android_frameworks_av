@@ -401,7 +401,11 @@ Status AudioPolicyService::getOutputForAttr(const media::audio::common::AudioAtt
               attributionSource.uid, captureRes.error().toString8().c_str());
     }
     audio_utils::lock_guard _l(mMutex);
-    if (!captureRes.value_or(false)) {
+    // persist.sys.zeroone.capture_all_audio (ZeroOne Hub, off by default): ignore the app's
+    // android:allowAudioPlaybackCapture="false", so a screen recorder the user started through
+    // MediaProjection also gets that app's audio. The user still grants each capture session.
+    if (!captureRes.value_or(false) &&
+            !property_get_bool("persist.sys.zeroone.capture_all_audio", false /* default */)) {
         attr.flags = static_cast<audio_flags_mask_t>(attr.flags | AUDIO_FLAG_NO_MEDIA_PROJECTION);
     }
     const bool bypassInterruptionAllowed = (
