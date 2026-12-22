@@ -127,8 +127,10 @@ protected:
     std::shared_ptr<C2ComponentStore> mStore;
     std::vector<std::shared_ptr<C2ParamReflector>> mParamReflectors;
 
-    // Reflector helper for MultiAccessUnitHelper
-    std::shared_ptr<C2ReflectorHelper> mMultiAccessUnitReflector;
+    // Do not add members to this class: prebuilt vendor codec services allocate it themselves, with
+    // the size it had in Android 15, and call the constructor in this library. A larger object
+    // writes past the end of their allocation. State goes in StoreParameterCache instead, which only
+    // this library allocates.
 
     std::map<C2Param::CoreIndex, std::shared_ptr<C2StructDescriptor>> mStructDescriptors;
     std::set<C2Param::CoreIndex> mUnsupportedStructDescriptors;

@@ -120,6 +120,8 @@ protected:
 struct ComponentStore::StoreParameterCache : public ParameterCache {
     std::mutex mStoreMutex;
     ComponentStore* mStore;
+    // Reflector helper for MultiAccessUnitHelper. Set once in the constructor of the store.
+    std::shared_ptr<C2ReflectorHelper> mMultiAccessUnitReflector;
 
     StoreParameterCache(ComponentStore* store): mStore{store} {
     }
@@ -136,6 +138,12 @@ struct ComponentStore::StoreParameterCache : public ParameterCache {
         mStore = nullptr;
     }
 };
+
+#if defined(__ANDROID_VENDOR__) && defined(__LP64__)
+// See the note in ComponentStore.h: vendor.qti.media.c2@1.0-service allocates exactly this much.
+static_assert(sizeof(ComponentStore) == 0x150,
+              "ComponentStore no longer has the size prebuilt vendor codec services allocate");
+#endif
 
 ComponentStore::ComponentStore(const std::shared_ptr<C2ComponentStore>& store)
       : mConfigurable{SharedRefBase::make<CachedConfigurable>(std::make_unique<StoreIntf>(store))},
@@ -160,7 +168,7 @@ ComponentStore::ComponentStore(const std::shared_ptr<C2ComponentStore>& store)
     // All components in this store can reuse this reflector helper.
     std::shared_ptr<C2ReflectorHelper> helper = std::make_shared<C2ReflectorHelper>();
     mParamReflectors.push_back(helper);
-    mMultiAccessUnitReflector = helper;
+    mParameterCache->mMultiAccessUnitReflector = helper;
 
     // Retrieve supported parameters from store
     using namespace std::placeholders;
@@ -244,7 +252,7 @@ std::shared_ptr<MultiAccessUnitInterface> ComponentStore::tryCreateMultiAccessUn
         if (!isComponentSupportsLargeAudioFrame) {
             multiAccessUnitIntf = std::make_shared<MultiAccessUnitInterface>(
                     c2interface,
-                    mMultiAccessUnitReflector);
+                    mParameterCache->mMultiAccessUnitReflector);
         }
     }
     return multiAccessUnitIntf;
