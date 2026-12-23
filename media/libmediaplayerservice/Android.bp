@@ -23,13 +23,11 @@ filegroup {
     srcs: [
         "ActivityManager.cpp",
         "DeathNotifier.cpp",
-        "HDCP.cpp",
         "MediaPlayerFactory.cpp",
         "MediaPlayerService.cpp",
         "MediaRecorderClient.cpp",
         "MetadataRetrieverClient.cpp",
         "StagefrightMetadataRetriever.cpp",
-        "RemoteDisplay.cpp",
         "StagefrightRecorder.cpp",
         "TestPlayerStub.cpp",
     ],
@@ -54,7 +52,7 @@ cc_defaults {
         "libactivitymanager_aidl",
         "libandroid_net",
         "libaudioclient_aidl_conversion",
-        "libaudiofoundation",
+        "libaudiofoundation_system",
         "libbase",
         "libbinder",
         "libbinder_ndk",
@@ -78,9 +76,9 @@ cc_defaults {
         "libnetd_client",
         "libpowermanager",
         "libstagefright",
-        "libstagefright_wfd",
         "libstagefright_foundation",
         "libstagefright_httplive",
+        "libstagefright_surface_utils",
         "libutils",
         "packagemanager_aidl-cpp",
         "server_configurable_flags",
@@ -104,12 +102,6 @@ cc_defaults {
         "libstagefright_timedtext",
     ],
 
-    cflags: [
-        "-Wall",
-        "-Werror",
-        "-Wno-error=deprecated-declarations",
-    ],
-
     sanitize: {
         cfi: true,
     },
@@ -129,10 +121,6 @@ cc_library {
 
     export_header_lib_headers: [
         "libmediautils_headers",
-    ],
-
-    include_dirs: [
-        "frameworks/av/media/libstagefright/wifi-display",
     ],
 
     export_include_dirs: [
