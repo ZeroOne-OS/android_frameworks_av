@@ -2042,7 +2042,7 @@ status_t NuPlayer::Renderer::onOpenAudioSink(
             if (audioFormat == AUDIO_FORMAT_AAC
                     && format->findInt32("aac-profile", &aacProfile)) {
                 // Redefine AAC format as per aac profile
-                mapAACProfileToAudioFormat(
+                mapAACProfileToOffloadFormat(
                         audioFormat,
                         aacProfile);
             }

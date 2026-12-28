@@ -2764,6 +2764,20 @@ void mapAACProfileToAudioFormat( audio_format_t& format, uint64_t eAacProfile)
     return;
 }
 
+void mapAACProfileToOffloadFormat(audio_format_t& format, uint64_t eAacProfile)
+{
+    mapAACProfileToAudioFormat(format, eAacProfile);
+
+    // MPEG4Extractor publishes the sample rate and the channel count of the AAC core, not those
+    // after SBR and PS. AudioFlinger takes the sample rate of an HE-AAC track for the one after SBR
+    // and halves it, so the DSP would decode at half the real core rate: noise or silence.
+    // The core rate with AAC-LC is implicit signaling already, which is what AudioFlinger
+    // converts HE-AAC to. The decoder finds SBR and PS in the stream.
+    if (format == AUDIO_FORMAT_AAC_HE_V1 || format == AUDIO_FORMAT_AAC_HE_V2) {
+        format = AUDIO_FORMAT_AAC_LC;
+    }
+}
+
 audio_format_t audioFormatFromEncoding(int32_t pcmEncoding) {
     switch (pcmEncoding) {
     case kAudioEncodingPcmFloat:
@@ -2817,7 +2831,7 @@ status_t getAudioOffloadInfo(const sp<MetaData>& meta, bool hasVideo,
     // Offloading depends on audio DSP capabilities.
     int32_t aacaot = -1;
     if (meta->findInt32(kKeyAACAOT, &aacaot)) {
-        mapAACProfileToAudioFormat(info->format, aacaot);
+        mapAACProfileToOffloadFormat(info->format, aacaot);
     }
 
     int32_t srate = -1;

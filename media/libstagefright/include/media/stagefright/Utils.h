@@ -50,6 +50,9 @@ audio_format_t audioFormatFromEncoding(int32_t pcmEncoding);
 // Convert a aac profile to a AudioSystem::audio_format
 void mapAACProfileToAudioFormat(audio_format_t& format, uint64_t eAacProfile);
 
+// Convert the AAC profile of an extracted track to the audio_format to offload it with
+void mapAACProfileToOffloadFormat(audio_format_t& format, uint64_t eAacProfile);
+
 // Send information from MetaData to the HAL via AudioSink
 status_t sendMetaDataToHal(sp<MediaPlayerBase::AudioSink>& sink, const sp<MetaData>& meta);
 
