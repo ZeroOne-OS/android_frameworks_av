@@ -7718,6 +7718,11 @@ status_t MediaCodec::connectToSurface(const sp<Surface> &surface, uint32_t *gene
                     new OnBufferReleasedListener(*generation, mBufferChannel);
             err = surfaceConnectWithListener(
                     surface, listener, "connectToSurface(reconnect-with-listener)");
+            if (err == OK) {
+                // Disconnect clears Surface's local generation number. Restore it after
+                // reconnect so attached OMX buffers match the producer's generation.
+                err = surface->setGenerationNumber(*generation);
+            }
         }
 
         if (err != OK) {
@@ -8054,14 +8059,15 @@ void MediaCodec::postPendingRepliesAndDeferredMessages(
 
 void MediaCodec::postPendingRepliesAndDeferredMessages(
         std::string origin, const sp<AMessage> &response) {
-    LOG_ALWAYS_FATAL_IF(
-            !mReplyID,
-            "postPendingRepliesAndDeferredMessages: mReplyID == null, from %s following %s",
-            origin.c_str(),
-            mLastReplyOrigin.c_str());
-    mLastReplyOrigin = origin;
-    response->postReply(mReplyID);
-    mReplyID.clear();
+    if (mReplyID) {
+        mLastReplyOrigin = origin;
+        response->postReply(mReplyID);
+        mReplyID.clear();
+    } else {
+        ALOGW("postPendingRepliesAndDeferredMessages: mReplyID == null, from %s following %s",
+              origin.c_str(),
+              mLastReplyOrigin.c_str());
+    }
     ALOGV_IF(!mDeferredMessages.empty(),
             "posting %zu deferred messages", mDeferredMessages.size());
     for (sp<AMessage> msg : mDeferredMessages) {
