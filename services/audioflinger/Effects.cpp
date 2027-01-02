@@ -2975,6 +2975,11 @@ const effect_uuid_t * const SL_IID_VOLUME = &SL_IID_VOLUME_;
 static const effect_uuid_t SL_IID_DAP_ = { 0x46d279d9, 0x9be7, 0x453d, 0x9d7c,
                                          { 0xef, 0x93, 0x7f, 0x67, 0x55, 0x87 } };
 const effect_uuid_t * const SL_IID_DAP = &SL_IID_DAP_;
+// Dolby Atmos of the AIDL effect HALs. Its type is the one of all vendor extensions, so only the
+// UUID of the implementation tells what it is.
+static const effect_uuid_t DAP_AIDL_UUID_ = { 0x9d4921da, 0x8225, 0x4f29, 0xaefa,
+                                            { 0x39, 0x53, 0x7a, 0x04, 0xbc, 0xaa } };
+const effect_uuid_t * const DAP_AIDL_UUID = &DAP_AIDL_UUID_;
 
 /* static */
 bool EffectChain::isEffectEligibleForBtNrecSuspend_l(const effect_uuid_t* type) {
@@ -2996,6 +3001,7 @@ bool EffectChain::isEffectEligibleForSuspend(const effect_descriptor_t& desc)
           (memcmp(&desc.type, SL_IID_VISUALIZATION, sizeof(effect_uuid_t)) == 0) ||
           (memcmp(&desc.type, SL_IID_VOLUME, sizeof(effect_uuid_t)) == 0) ||
           (memcmp(&desc.type, SL_IID_DAP, sizeof(effect_uuid_t)) == 0) ||
+          (memcmp(&desc.uuid, DAP_AIDL_UUID, sizeof(effect_uuid_t)) == 0) ||
           (memcmp(&desc.type, SL_IID_DYNAMICSPROCESSING, sizeof(effect_uuid_t)) == 0)))) {
         return false;
     }
